@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Jerry's Accounting</title>
+  <style>
+    :root {
+      --bg:        #EFE9DE;
+      --card:      #FAF7F2;
+      --label:     #2C1A0E;
+      --label2:    #8A7060;
+      --label3:    #BBA898;
+      --sep:       rgba(139,100,72,0.18);
+      --blue:      #8B6448;
+      --green:     #5E8C52;
+      --red:       #B85C45;
+      --orange:    #C47B40;
+      --fill:      rgba(139,100,72,0.1);
+      --r:         12px;
+    }
+
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+      background: var(--bg);
+      color: var(--label);
+      min-height: 100vh;
+      padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    }
+
+    /* ── Loading bar ── */
+    .loading-bar {
+      position: fixed; top:0; left:0; right:0; height:2px;
+      background: var(--blue);
+      transform: scaleX(0); transform-origin: left;
+      transition: transform .3s; z-index:200;
+    }
+    .loading-bar.active { transform: scaleX(.7); }
+    .loading-bar.done   { transform: scaleX(1); transition: transform .1s; }
+
+    /* ── Nav bar ── */
+    .nav {
+      background: rgba(239,233,222,0.92);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      padding: 12px 20px 12px;
+      padding-top: calc(12px + env(safe-area-inset-top));
+      position: sticky; top:0; z-index:100;
+      border-bottom: 0.5px solid var(--sep);
+      text-align: center; position: relative;
+    }
+    .nav-title {
+      font-size: 28px; font-weight: 700;
+      letter-spacing: -0.5px; line-height: 1;
+    }
+    .nav-date { font-size: 13px; color: var(--label2); margin-top: 2px; }
+    .nav-settings-btn {
+      position: absolute; right: 16px; bottom: 12px;
+      background: var(--fill); border: none;
+      color: var(--blue); font-size: 13px; font-weight: 500;
+      padding: 6px 12px; border-radius: 20px; cursor: pointer;
+      font-family: inherit; white-space: nowrap;
+    }
+
+    /* ── Balance hero ── */
+    .hero {
+      padding: 20px 20px 16px;
+      text-align: center;
+    }
+    .hero-label {
+      font-size: 13px; color: var(--label2);
+      font-weight: 500; text-transform: uppercase;
+      letter-spacing: 0.5px; margin-bottom: 6px;
+    }
+    .hero-amount {
+      font-size: 52px; font-weight: 700;
+      letter-spacing: -2px; line-height: 1;
+    }
+    .hero-amount.positive { color: var(--label); }
+    .hero-amount.negative { color: var(--red); }
+
+    .hero-stats {
+      display: flex; justify-content: center; gap: 40px; margin-top: 14px;
+    }
+    .stat { text-align: center; }
+    .stat-label { font-size: 12px; color: var(--label2); margin-bottom: 3px; }
+    .stat-row   { display: flex; align-items: center; gap: 4px; justify-content: center; }
+    .stat-dot   { width: 8px; height: 8px; border-radius: 50%; }
+    .stat-value { font-size: 17px; font-weight: 600; }
+    .stat-value.inc { color: var(--green); }
+    .stat-value.exp { color: var(--red); }
+
+    /* ── Section label ── */
+    .sec-label {
+      font-size: 13px; font-weight: 600; color: var(--label2);
+      text-transform: uppercase; letter-spacing: 0.3px;
+      padding: 12px 20px 6px;
+    }
+
+    /* ── iOS card ── */
+    .ios-card {
+      background: var(--card); border-radius: var(--r);
+      margin: 0 16px 10px; overflow: hidden;
+    }
+
+    /* ── Segmented control ── */
+    .seg-wrap { padding: 10px 16px; }
+    .segment {
+      display: flex; background: var(--fill);
+      border-radius: 9px; padding: 2px;
+    }
+    .seg-btn {
+      flex:1; padding: 7px; border:none; border-radius:7px;
+      background: transparent; font-size: 13px; font-weight: 600;
+      color: var(--label2); cursor: pointer; font-family: inherit;
+      transition: all .2s;
+    }
+    .seg-btn.active {
+      background: var(--card); color: var(--label);
+      box-shadow: 0 1px 4px rgba(0,0,0,.12);
+    }
+
+    /* ── Form rows ── */
+    .form-row {
+      display: flex; align-items: center;
+      padding: 12px 16px; min-height: 44px;
+      border-bottom: 0.5px solid var(--sep);
+    }
+    .form-row:last-child { border-bottom: none; }
+    .row-label { font-size: 17px; color: var(--label); min-width: 72px; flex-shrink: 0; }
+    .row-input {
+      flex:1; border:none; outline:none;
+      font-size: 17px; font-family: inherit;
+      background: transparent; color: var(--label); text-align: right;
+    }
+    .row-input::placeholder { color: var(--label3); }
+    .row-select {
+      flex:1; border:none; outline:none; font-size: 17px;
+      font-family: inherit; background: transparent;
+      color: var(--blue); text-align: right;
+      -webkit-appearance: none; cursor: pointer;
+    }
+    .auto-hint {
+      font-size: 12px; color: var(--blue);
+      padding: 4px 16px 10px; min-height: 22px;
+    }
+
+    /* ── Button ── */
+    .ios-btn {
+      display: block; width: calc(100% - 32px);
+      margin: 0 16px 10px; padding: 14px;
+      background: var(--blue); color: white;
+      border: none; border-radius: var(--r);
+      font-size: 17px; font-weight: 600; font-family: inherit;
+      cursor: pointer; text-align: center;
+      transition: opacity .15s;
+    }
+    .ios-btn:active   { opacity: .8; }
+    .ios-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* ── Category pills ── */
+    .cat-scroll {
+      display: flex; gap: 8px;
+      padding: 4px 16px 12px;
+      overflow-x: auto; scrollbar-width: none;
+    }
+    .cat-scroll::-webkit-scrollbar { display: none; }
+    .cat-pill {
+      flex-shrink: 0; background: var(--card); border-radius: 14px;
+      padding: 10px 14px; display: flex; flex-direction: column;
+      align-items: center; gap: 3px; min-width: 74px;
+    }
+    .pill-icon { font-size: 22px; }
+    .pill-name { font-size: 11px; color: var(--label2); font-weight: 500; }
+    .pill-amt  { font-size: 13px; font-weight: 700; color: var(--red); }
+
+    /* ── Filter chips ── */
+    .filter-scroll {
+      display: flex; gap: 6px; padding: 0 16px 10px;
+      overflow-x: auto; scrollbar-width: none;
+    }
+    .filter-scroll::-webkit-scrollbar { display: none; }
+    .filter-chip {
+      flex-shrink: 0; padding: 6px 14px;
+      border-radius: 16px; background: var(--card);
+      border: none; font-size: 14px; font-weight: 500;
+      color: var(--label2); cursor: pointer; font-family: inherit;
+    }
+    .filter-chip.active { background: var(--blue); color: white; }
+
+    /* ── Transaction rows ── */
+    .tx-row {
+      display: flex; align-items: center;
+      padding: 10px 16px; gap: 12px;
+      border-bottom: 0.5px solid var(--sep);
+    }
+    .tx-row:last-child { border-bottom: none; }
+    .tx-icon-wrap {
+      width: 40px; height: 40px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; flex-shrink: 0;
+    }
+    .tx-info   { flex:1; min-width:0; }
+    .tx-name   { font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tx-meta   { font-size: 12px; color: var(--label2); margin-top: 2px; display: flex; gap: 5px; align-items: center; }
+    .tx-right  { text-align: right; flex-shrink: 0; }
+    .tx-amt    { font-size: 15px; font-weight: 600; }
+    .tx-amt.inc { color: var(--green); }
+    .tx-amt.exp { color: var(--label); }
+    .tx-del {
+      background: none; border: none;
+      color: var(--label3); font-size: 14px;
+      cursor: pointer; padding: 2px; display: block;
+    }
+    .tx-del:active { color: var(--red); }
+
+    .badge {
+      display: inline-block; padding: 1px 6px;
+      border-radius: 8px; font-size: 10px; font-weight: 600;
+    }
+    .badge.daily   { background: rgba(0,122,255,.1);  color: var(--blue); }
+    .badge.company { background: rgba(255,149,0,.12); color: var(--orange); }
+
+    /* ── Sync / empty ── */
+    .sync-bar {
+      text-align: center; font-size: 12px;
+      color: var(--label2); padding: 4px 16px 8px;
+    }
+    .sync-bar.error { color: var(--red); }
+    .empty {
+      text-align: center; padding: 40px 20px;
+      color: var(--label2); font-size: 15px;
+    }
+
+    /* ── Setup bottom sheet ── */
+    .setup-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.4);
+      display: flex; align-items: flex-end;
+      z-index: 999;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+    .setup-overlay.hidden { display: none; }
+    .setup-sheet {
+      background: var(--card);
+      border-radius: 20px 20px 0 0;
+      padding: 16px 20px calc(20px + env(safe-area-inset-bottom));
+      width: 100%; max-height: 88vh; overflow-y: auto;
+    }
+    .sheet-handle {
+      width: 36px; height: 4px; background: var(--label3);
+      border-radius: 2px; margin: 0 auto 18px;
+    }
+    .setup-sheet h2 { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+    .setup-sheet p  { font-size: 14px; color: var(--label2); margin-bottom: 14px; line-height: 1.6; }
+    .setup-sheet ol { font-size: 14px; color: var(--label2); padding-left: 20px; margin-bottom: 18px; line-height: 2.2; }
+    .setup-sheet ol code {
+      background: var(--fill); padding: 1px 6px;
+      border-radius: 4px; font-size: 13px; color: var(--label);
+    }
+    .setup-input {
+      width: 100%; padding: 12px 14px;
+      border: 1px solid var(--sep); border-radius: 10px;
+      font-size: 15px; font-family: inherit;
+      background: var(--bg); outline: none; margin-bottom: 10px;
+    }
+    .setup-input:focus { border-color: var(--blue); }
+    .setup-error { font-size: 13px; color: var(--red); margin-top: 6px; }
+
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,.4);
+      border-top-color: white; border-radius: 50%;
+      animation: spin .6s linear infinite; display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Charts ── */
+    .charts-row {
+      display: flex; gap: 10px;
+      padding: 0 16px 10px;
+    }
+    .chart-card {
+      flex: 1; background: var(--card);
+      border-radius: var(--r); padding: 14px 12px 10px;
+      min-width: 0;
+    }
+    .chart-title {
+      font-size: 14px; font-weight: 600;
+      text-align: center; margin-bottom: 10px;
+    }
+    .chart-canvas-wrap {
+      display: flex; justify-content: center; margin-bottom: 10px;
+    }
+    .pie-legend-item {
+      display: flex; align-items: center; gap: 5px;
+      margin-bottom: 5px; font-size: 11px;
+    }
+    .pie-dot {
+      width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+    }
+    .pie-name { flex: 1; color: var(--label2); }
+    .pie-pct  { font-weight: 700; }
+    .pie-amt  { color: var(--label2); }
+  </style>
+</head>
+<body>
+
+<div class="loading-bar" id="loading-bar"></div>
+
+<!-- Setup bottom sheet -->
+<div class="setup-overlay hidden" id="setup-overlay">
+  <div class="setup-sheet">
+    <div class="sheet-handle"></div>
+    <h2>⚙️ 初始設定</h2>
+    <p>請先完成以下步驟，取得 Google Apps Script 網址後貼入下方：</p>
+    <ol>
+      <li>開啟 Google 試算表，建立新的試算表</li>
+      <li>點選上方選單 <code>擴充功能</code> → <code>Apps Script</code></li>
+      <li>刪除原有程式碼，貼上 <code>Code.gs</code> 的內容</li>
+      <li>點選 <code>部署</code> → <code>新增部署</code></li>
+      <li>類型選 <code>網頁應用程式</code>，存取權設為 <code>所有人</code></li>
+      <li>點選 <code>部署</code>，複製產生的網址</li>
+    </ol>
+    <input class="setup-input" id="api-url-input" type="url" placeholder="https://script.google.com/macros/s/...">
+    <button class="ios-btn" onclick="saveApiUrl()">儲存並開始使用</button>
+    <div class="setup-error" id="setup-error"></div>
+  </div>
+</div>
+
+<!-- Nav -->
+<div class="nav">
+  <div>
+    <div class="nav-title">Jerry's Accounting</div>
+    <div class="nav-date" id="today"></div>
+  </div>
+  <button class="nav-settings-btn" onclick="openSetup()">設定</button>
+</div>
+
+<!-- Balance hero -->
+<div class="hero">
+  <div class="hero-label">總餘額</div>
+  <div class="hero-amount positive" id="v-balance">$0</div>
+  <div class="hero-stats">
+    <div class="stat">
+      <div class="stat-label">收入</div>
+      <div class="stat-row">
+        <div class="stat-dot" style="background:var(--green)"></div>
+        <div class="stat-value inc" id="v-income">$0</div>
+      </div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">支出</div>
+      <div class="stat-row">
+        <div class="stat-dot" style="background:var(--red)"></div>
+        <div class="stat-value exp" id="v-expense">$0</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add form -->
+<div class="sec-label">新增記錄</div>
+<div class="seg-wrap">
+  <div class="segment">
+    <button class="seg-btn active" id="btn-expense" onclick="setType('expense')">💸 支出</button>
+    <button class="seg-btn"        id="btn-income"  onclick="setType('income')">💰 收入</button>
+  </div>
+</div>
+
+<div class="ios-card">
+  <div class="form-row">
+    <span class="row-label">名目</span>
+    <input class="row-input" type="text" id="f-desc" placeholder="飲料、高鐵票…" oninput="onDesc(this.value)">
+  </div>
+  <div class="form-row">
+    <span class="row-label">金額</span>
+    <input class="row-input" type="number" id="f-amount" placeholder="NT$0" min="0">
+  </div>
+  <div class="form-row">
+    <span class="row-label">日期</span>
+    <input class="row-input" type="date" id="f-date">
+  </div>
+  <div class="form-row">
+    <span class="row-label">大類別</span>
+    <select class="row-select" id="f-main">
+      <option value="日常">🏠 日常</option>
+      <option value="公司">🏢 公司</option>
+    </select>
+  </div>
+  <div class="form-row">
+    <span class="row-label">子類別</span>
+    <select class="row-select" id="f-sub">
+      <option value="飲食">🍜 飲食</option>
+      <option value="交通">🚌 交通</option>
+      <option value="購物">🛍️ 購物</option>
+      <option value="娛樂">🎮 娛樂</option>
+      <option value="生活費">🏡 生活費</option>
+      <option value="醫療">💊 醫療</option>
+      <option value="薪資">💼 薪資</option>
+      <option value="辦公">🖨️ 辦公</option>
+      <option value="其他">📌 其他</option>
+    </select>
+  </div>
+</div>
+<div class="auto-hint" id="hint"></div>
+<button class="ios-btn" id="submit-btn" onclick="addTx()">新增記錄</button>
+
+<!-- Category summary -->
+<div class="sec-label">支出分類</div>
+<div class="cat-scroll" id="cat-scroll"></div>
+
+<!-- Charts -->
+<div class="sec-label">支出圖表</div>
+<div id="charts-section"></div>
+
+<!-- Transaction list -->
+<div class="sec-label">記錄</div>
+<div class="filter-scroll">
+  <button class="filter-chip active" onclick="setFilter('all',   this)">全部</button>
+  <button class="filter-chip"        onclick="setFilter('daily', this)">🏠 日常</button>
+  <button class="filter-chip"        onclick="setFilter('company',this)">🏢 公司</button>
+  <button class="filter-chip"        onclick="setFilter('income',this)">💰 收入</button>
+  <button class="filter-chip"        onclick="setFilter('expense',this)">💸 支出</button>
+</div>
+<div class="sync-bar" id="sync-status"></div>
+<div class="ios-card" id="tx-list"></div>
+
+<script>
+const SUB_KEYWORDS = {
+  '飲食':  ['飲料','早餐','午餐','晚餐','咖啡','便當','餐廳','小吃','火鍋','燒烤',
+             '珍奶','手搖','零食','點心','雞排','鹹酥雞','甜點','蛋糕','麵包',
+             '三明治','宵夜','聚餐','餐費','吃飯','飲食','麵','飯','茶','果汁',
+             '冰淇淋','拿鐵','美式','下午茶','buffet','牛奶','優格'],
+  '交通':  ['高鐵','捷運','公車','火車','計程車','uber','油費','停車','機票',
+             'etc','加油','高速','車票','票','mrt','台鐵','客運','渡輪',
+             'gogoro','youbike','ubike','YouBike','Uber'],
+  '購物':  ['超市','便利商店','7-11','全家','萊爾富','ok超商','衣服','鞋子','包包',
+             'costco','好市多','大潤發','家樂福','網購','購物','pchome','momo','蝦皮','ikea'],
+  '娛樂':  ['電影','遊戲','ktv','KTV','旅遊','演唱會','展覽','書','健身','游泳','瑜珈'],
+  '生活費':['房租','水電','瓦斯','手機費','電話費','網路費','保險','房貸','租金',
+             '水費','電費','第四台','有線電視','訂閱','netflix','Netflix','spotify','Spotify'],
+  '醫療':  ['藥局','掛號','醫院','診所','藥品','牙醫','健檢','眼鏡','隱形眼鏡'],
+  '薪資':  ['薪水','薪資','獎金','年終','分紅','工資','兼職','稿費'],
+  '辦公':  ['文具','辦公','印刷','快遞','郵費','耗材','辦公室','名片'],
+};
+const COMPANY_KEYWORDS = ['出差','報帳','客戶','業務','辦公','文具','印刷','快遞','會議','耗材','廠商','合約'];
+const ICONS  = { '飲食':'🍜','交通':'🚌','購物':'🛍️','娛樂':'🎮','生活費':'🏡','醫療':'💊','薪資':'💼','辦公':'🖨️','其他':'📌' };
+const COLORS = { '飲食':'#FEF3C7','交通':'#DBEAFE','購物':'#FCE7F3','娛樂':'#EDE9FE','生活費':'#DCFCE7','醫療':'#FEE2E2','薪資':'#D1FAE5','辦公':'#F0F9FF','其他':'#F1F5F9' };
+
+let txs    = [];
+let txType = 'expense';
+let filter = 'all';
+let apiUrl = localStorage.getItem('ledger-api-url') || '';
+
+document.addEventListener('DOMContentLoaded', () => {
+  const now = new Date();
+  document.getElementById('today').textContent =
+    now.toLocaleDateString('zh-TW', { year:'numeric', month:'long', day:'numeric', weekday:'long' });
+  document.getElementById('f-date').valueAsDate = now;
+  if (!apiUrl) {
+    document.getElementById('setup-overlay').classList.remove('hidden');
+  } else {
+    fetchTxs();
+  }
+});
+
+function saveApiUrl() {
+  const val = document.getElementById('api-url-input').value.trim();
+  if (!val.startsWith('https://script.google.com')) {
+    document.getElementById('setup-error').textContent = '請貼入正確的 Apps Script 網址';
+    return;
+  }
+  apiUrl = val;
+  localStorage.setItem('ledger-api-url', apiUrl);
+  document.getElementById('setup-overlay').classList.add('hidden');
+  fetchTxs();
+}
+function openSetup() {
+  document.getElementById('api-url-input').value = apiUrl;
+  document.getElementById('setup-overlay').classList.remove('hidden');
+}
+
+function setLoading(on) {
+  const bar = document.getElementById('loading-bar');
+  if (on) { bar.className = 'loading-bar active'; }
+  else    { bar.className = 'loading-bar done'; setTimeout(() => bar.className = 'loading-bar', 300); }
+}
+function setSyncStatus(msg, isError = false) {
+  const el = document.getElementById('sync-status');
+  el.textContent = msg;
+  el.className = 'sync-bar' + (isError ? ' error' : '');
+}
+
+async function fetchTxs() {
+  setLoading(true);
+  setSyncStatus('同步中…');
+  try {
+    const res  = await fetch(apiUrl);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    txs = data.map(r => ({
+      id:     r['id'],
+      desc:   r['名目'],
+      amount: Number(r['金額']),
+      date:   r['日期'],
+      type:   r['類型'],
+      main:   r['大類別'],
+      sub:    r['子類別'],
+    })).filter(r => r.id);
+    setSyncStatus(`上次同步：${new Date().toLocaleTimeString('zh-TW')}`);
+  } catch (e) {
+    setSyncStatus('同步失敗：' + e.message, true);
+  }
+  setLoading(false);
+  render();
+}
+
+async function apiPost(payload) {
+  const res = await fetch(apiUrl, { method:'POST', body: JSON.stringify(payload) });
+  return await res.json();
+}
+
+function detect(name) {
+  const n = name.toLowerCase();
+  let sub = '其他';
+  for (const [cat, kws] of Object.entries(SUB_KEYWORDS)) {
+    if (kws.some(k => n.includes(k.toLowerCase()))) { sub = cat; break; }
+  }
+  const main = COMPANY_KEYWORDS.some(k => n.includes(k.toLowerCase())) ? '公司' : '日常';
+  return { main, sub };
+}
+
+function onDesc(val) {
+  const hint = document.getElementById('hint');
+  if (!val.trim()) { hint.textContent = ''; return; }
+  const { main, sub } = detect(val);
+  document.getElementById('f-main').value = main;
+  document.getElementById('f-sub').value  = sub;
+  hint.textContent = `✨ 自動判斷：${main} → ${ICONS[sub]||'📌'} ${sub}`;
+}
+
+function setType(t) {
+  txType = t;
+  document.getElementById('btn-expense').className = 'seg-btn' + (t==='expense' ? ' active' : '');
+  document.getElementById('btn-income').className  = 'seg-btn' + (t==='income'  ? ' active' : '');
+}
+
+async function addTx() {
+  const desc   = document.getElementById('f-desc').value.trim();
+  const amount = parseFloat(document.getElementById('f-amount').value);
+  const date   = document.getElementById('f-date').value;
+  const main   = document.getElementById('f-main').value;
+  const sub    = document.getElementById('f-sub').value;
+  if (!desc || !amount || amount <= 0 || !date) { alert('請填寫名目、金額與日期'); return; }
+
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> 儲存中…';
+
+  const tx = { id: Date.now(), desc, amount, date, type: txType, main, sub };
+  try {
+    const result = await apiPost({ action:'add', ...tx });
+    if (result.error) throw new Error(result.error);
+    txs.unshift(tx);
+    render();
+    document.getElementById('f-desc').value   = '';
+    document.getElementById('f-amount').value = '';
+    document.getElementById('hint').textContent = '';
+    document.getElementById('f-date').valueAsDate = new Date();
+    setSyncStatus(`上次同步：${new Date().toLocaleTimeString('zh-TW')}`);
+  } catch (e) { alert('儲存失敗：' + e.message); }
+
+  btn.disabled = false;
+  btn.innerHTML = '新增記錄';
+}
+
+async function delTx(id) {
+  if (!confirm('確定刪除這筆記錄？')) return;
+  try {
+    await apiPost({ action:'delete', id });
+    txs = txs.filter(t => t.id !== id);
+    render();
+  } catch (e) { alert('刪除失敗：' + e.message); }
+}
+
+function setFilter(f, btn) {
+  filter = f;
+  document.querySelectorAll('.filter-chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderList();
+}
+
+function filtered() {
+  return txs.filter(t => {
+    if (filter === 'daily')   return t.main === '日常';
+    if (filter === 'company') return t.main === '公司';
+    if (filter === 'income')  return t.type === 'income'  || t.type === '收入';
+    if (filter === 'expense') return t.type === 'expense' || t.type === '支出';
+    return true;
+  });
+}
+
+const PIE_COLORS = ['#8B6448','#5E8C52','#B85C45','#C47B40','#6B8CAE','#9B7AB8','#4AA0A0','#C4A847','#999'];
+
+const fmt = n => new Intl.NumberFormat('zh-TW').format(n);
+function render() { renderSummary(); renderCats(); renderCharts(); renderList(); }
+
+function renderSummary() {
+  const isInc = t => t.type==='income'  || t.type==='收入';
+  const isExp = t => t.type==='expense' || t.type==='支出';
+  const inc = txs.filter(isInc).reduce((s,t) => s+t.amount, 0);
+  const exp = txs.filter(isExp).reduce((s,t) => s+t.amount, 0);
+  const bal = inc - exp;
+  document.getElementById('v-income').textContent  = `$${fmt(inc)}`;
+  document.getElementById('v-expense').textContent = `$${fmt(exp)}`;
+  document.getElementById('v-balance').textContent = `$${fmt(Math.abs(bal))}`;
+  document.getElementById('v-balance').className   = `hero-amount ${bal >= 0 ? 'positive' : 'negative'}`;
+}
+
+function renderCats() {
+  const isExp = t => t.type==='expense' || t.type==='支出';
+  const totals = {};
+  txs.filter(isExp).forEach(t => { totals[t.sub] = (totals[t.sub]||0) + t.amount; });
+  const sorted = Object.entries(totals).sort((a,b) => b[1]-a[1]);
+  const el = document.getElementById('cat-scroll');
+  if (!sorted.length) {
+    el.innerHTML = '<p style="color:var(--label2);font-size:.85rem;padding:8px 0">尚無支出記錄</p>';
+    return;
+  }
+  el.innerHTML = sorted.map(([cat, amt]) => `
+    <div class="cat-pill">
+      <div class="pill-icon" style="background:${COLORS[cat]||'#F1F5F9'};width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px">${ICONS[cat]||'📌'}</div>
+      <div class="pill-name">${cat}</div>
+      <div class="pill-amt">$${fmt(amt)}</div>
+    </div>
+  `).join('');
+}
+
+function renderCharts() {
+  const isExp = t => t.type === 'expense' || t.type === '支出';
+  const expenses = txs.filter(isExp);
+  const daily = {}, company = {};
+  expenses.forEach(t => {
+    if (t.main === '日常') daily[t.sub]   = (daily[t.sub]   || 0) + t.amount;
+    else                   company[t.sub] = (company[t.sub] || 0) + t.amount;
+  });
+
+  const section = document.getElementById('charts-section');
+  const hasD = Object.keys(daily).length > 0;
+  const hasC = Object.keys(company).length > 0;
+
+  if (!hasD && !hasC) {
+    section.innerHTML = '<p style="color:var(--label2);font-size:.85rem;padding:4px 20px 10px">尚無支出記錄</p>';
+    return;
+  }
+
+  const cardHtml = (id, title, data) => `
+    <div class="chart-card">
+      <div class="chart-title">${title}</div>
+      <div class="chart-canvas-wrap">
+        <canvas id="canvas-${id}" width="150" height="150"></canvas>
+      </div>
+      <div id="legend-${id}"></div>
+    </div>`;
+
+  section.innerHTML = `<div class="charts-row">
+    ${hasD ? cardHtml('daily',   '🏠 日常', daily)   : ''}
+    ${hasC ? cardHtml('company', '🏢 公司', company) : ''}
+  </div>`;
+
+  if (hasD) drawPie('daily',   daily);
+  if (hasC) drawPie('company', company);
+}
+
+function drawPie(id, data) {
+  const canvas = document.getElementById('canvas-' + id);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const size = 150;
+  canvas.width  = size * dpr;
+  canvas.height = size * dpr;
+  canvas.style.width  = size + 'px';
+  canvas.style.height = size + 'px';
+  ctx.scale(dpr, dpr);
+
+  const entries = Object.entries(data).sort((a,b) => b[1]-a[1]);
+  const total   = entries.reduce((s,[,v]) => s + v, 0);
+  const W = size, H = size;
+  const cx = W/2, cy = H/2, r = Math.min(W,H)/2 - 4, ri = r * 0.42;
+
+  ctx.clearRect(0, 0, W, H);
+  let angle = -Math.PI / 2;
+  entries.forEach(([, amt], i) => {
+    const sweep = (amt / total) * 2 * Math.PI;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, angle, angle + sweep);
+    ctx.closePath();
+    ctx.fillStyle = PIE_COLORS[i % PIE_COLORS.length];
+    ctx.fill();
+    ctx.strokeStyle = 'white'; ctx.lineWidth = 2; ctx.stroke();
+    angle += sweep;
+  });
+  // donut hole
+  ctx.beginPath();
+  ctx.arc(cx, cy, ri, 0, 2*Math.PI);
+  ctx.fillStyle = '#ffffff'; ctx.fill();
+
+  // legend
+  document.getElementById('legend-' + id).innerHTML = entries.map(([cat, amt], i) => `
+    <div class="pie-legend-item">
+      <div class="pie-dot" style="background:${PIE_COLORS[i % PIE_COLORS.length]}"></div>
+      <span class="pie-name">${ICONS[cat]||'📌'} ${cat}</span>
+      <span class="pie-pct">${Math.round(amt/total*100)}%</span>
+    </div>
+  `).join('');
+}
+
+function renderList() {
+  const list = filtered().slice().sort((a, b) => {
+    const da = new Date(String(a.date).includes('T') ? a.date : a.date + 'T00:00:00');
+    const db = new Date(String(b.date).includes('T') ? b.date : b.date + 'T00:00:00');
+    return db - da;
+  });
+  const el = document.getElementById('tx-list');
+  if (!list.length) {
+    el.innerHTML = '<div class="empty">🔍 沒有符合的記錄</div>';
+    return;
+  }
+  const isInc = t => t.type==='income' || t.type==='收入';
+  el.innerHTML = list.map(t => {
+    const inc = isInc(t);
+    const d = t.date
+      ? new Date(String(t.date).includes('T') ? t.date : t.date+'T00:00:00')
+          .toLocaleDateString('zh-TW', { month:'numeric', day:'numeric' })
+      : '';
+    return `
+      <div class="tx-row">
+        <div class="tx-icon-wrap" style="background:${COLORS[t.sub]||'#F1F5F9'}">${ICONS[t.sub]||'📌'}</div>
+        <div class="tx-info">
+          <div class="tx-name">${t.desc}</div>
+          <div class="tx-meta">
+            <span class="badge ${t.main==='日常'?'daily':'company'}">${t.main}</span>
+            <span>${t.sub}</span>
+            <span>${d}</span>
+          </div>
+        </div>
+        <div class="tx-right">
+          <div class="tx-amt ${inc?'inc':'exp'}">${inc?'+':'-'}$${fmt(t.amount)}</div>
+          <button class="tx-del" onclick="delTx(${t.id})">🗑</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+</script>
+</body>
+</html>
